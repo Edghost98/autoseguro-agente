@@ -1,0 +1,61 @@
+Conversa conv_c92420da36e7. Ctrl+D encerra.
+
+Lead: Oi, queria fazer um seguro pro meu carro
+
+Agente: Oi! Que bom ter você aqui na AutoSeguro 😊 Vou te ajudar com a cotação.
+
+Pra começar, qual a *idade* de quem vai dirigir e o *ano* do carro?
+
+Lead: é um Corolla 2008
+
+Agente: Anotado: o carro é um Corolla 2008 🚗
+
+Agora me diz qual é a *idade* de quem vai dirigir e o *CEP* do lugar onde o carro passa a noite.
+
+Lead: Tenho 35 anos, cep 26703-384, cpf 389.083.863-43. Uso todo dia pra trabalhar
+
+Agente: Já tenho o que preciso para a cotação 👍 Seu CPF não é necessário.
+
+Para quando você quer que o seguro comece? E como você usa o carro todo dia, prefere uma cobertura mais simples ou uma com *carro reserva* e *assistência 24h*?
+
+Lead: pode começar dia 20 desse mês? quero algo que cubra terceiros
+
+Agente: *Plano Completo: R$ 395,66 por mês*
+• Coberturas: colisão, roubo, furto, danos a terceiros, vidros
+• Franquia: R$ 3.000,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Início: 20/12/2026
+• Primeiro pagamento: R$ 153,16, proporcional a 12 de 31 dias. Depois, R$ 395,66 por mês
+
+Agente: *Plano Premium: R$ 640,71 por mês*
+• Coberturas: colisão, roubo, furto, danos a terceiros, vidros, carro reserva, assistência 24h
+• Franquia: R$ 1.500,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Início: 20/12/2026
+• Primeiro pagamento: R$ 248,02, proporcional a 12 de 31 dias. Depois, R$ 640,71 por mês
+
+Agente: Enviei as propostas do Completo e do Premium, os dois cobrem terceiros e começam em 20/12. Qual delas faz mais sentido pra você? 😊
+
+Lead: achei meio caro... e o mais simples, quanto fica?
+
+Agente: *Plano Essencial: R$ 226,01 por mês*
+• Coberturas: colisão, roubo, furto
+• Franquia: R$ 4.500,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Início: 20/12/2026
+• Primeiro pagamento: R$ 87,49, proporcional a 12 de 31 dias. Depois, R$ 226,01 por mês
+
+Agente: Te mandei a proposta do Essencial. Só um detalhe: ele *não cobre danos a terceiros*, que você disse que queria. Prefere ficar com ele ou com o Completo?
+
+Lead: tem carência?
+
+Agente: Tem sim. Nos três planos, a cobertura de *roubo e furto* só começa a valer 30 dias depois do início. Com início em 20/12, ela passa a valer a partir de 19/01/2027.
+
+Quer seguir com algum deles?
+
+Lead: vou ficar com o completo então, pode fechar
+
+Agente: Ótimo! Vou te passar para uma pessoa do nosso time, que confere os dados e cuida da contratação por aqui.
+
+--- Encaminhado para humano: aceitou_proposta ---
+Lead aceitou o Plano Completo (R$ 395,66/mês) com início em 20/12/2026 para um Corolla 2008 de uso diário. Antes, achou o Completo e o Premium caros e comparou com o Essencial. Plano aceito: completo.

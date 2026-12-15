@@ -1,135 +1,120 @@
-# Desafio Técnico — FDE / AI Engineer (Namastex)
+# Agente de cotação da AutoSeguro
 
-Bem-vindo(a)! Este é um teste **take-home** que espelha o trabalho real de um FDE
-(Forward Deployed Engineer) na Namastex: subir um **agente de verdade**, conectado a
-sistemas que nem sempre colaboram, em cima de **dados bagunçados do mundo real**.
+Agente que atende leads de seguro de veículo: conversa, qualifica, cota na API legada e decide entre resolver sozinho ou passar para uma pessoa. O enunciado original está em [DESAFIO.md](DESAFIO.md).
 
-> ⏱️ **Tempo:** ~3 dias de relógio. **Espera-se que você use AI coding tools**
-> (Claude Code, Cursor, ChatGPT, etc.) — isso é a régua aqui, não trapaça. A gente quer ver
-> você orquestrando IA pra entregar com qualidade e velocidade.
->
-> 📎 Por isso mesmo: **as conversas que você teve com as IAs fazem parte da entrega.**
-> Veja [Transparência de uso de IA](#transparência-de-uso-de-ia-obrigatório) — é obrigatório.
+**Comece por aqui:** [exemplos/execucao-completa.txt](exemplos/execucao-completa.txt) é uma conversa real do início ao fim. A primeira cotação dela falhou três vezes (502, timeout e 500) e saiu na quarta, como mostra a [trilha de eventos](exemplos/execucao-completa.trace.jsonl).
 
----
+## Como rodar
 
-## O cenário
-
-Você é o engenheiro responsável por uma seguradora fictícia, a **AutoSeguro**. O time
-de vendas atende leads por **WhatsApp** e fecha seguro de **veículo**. Sua missão é
-construir um **agente** que:
-
-1. **Conversa** com o lead, qualifica e **cota um plano** usando a nossa API de cotação.
-2. **Decide** quando consegue resolver sozinho e quando precisa **passar pra um humano**.
-3. Não trava nem inventa preço quando a infraestrutura falha.
-
-Te entregamos três coisas (tudo neste repo):
-
-| Insumo | Onde | O que é |
-|---|---|---|
-| **API de cotação** | `quote-service/` | Serviço HTTP `POST /quote` que você sobe local com Docker |
-| **Histórico de conversas** | `dataset/conversations.parquet` | ~2.500 conversas reais* lead↔vendedor (*sintéticas, ver dicionário) |
-| **Dicionário de dados** | `dataset/DICIONARIO.md` | Esquema do dataset |
-
----
-
-## Subindo a API de cotação
+Você precisa do [uv](https://docs.astral.sh/uv/) e de uma chave da API da Claude.
 
 ```bash
-docker compose up --build
-# API em http://localhost:8000
+cp .env.example .env        # preencha ANTHROPIC_API_KEY
+
+# terminal 1: API de cotação (ou: docker compose up --build)
+(cd quote-service && uv run uvicorn app.main:app --port 8000)
+
+# terminal 2: chat
+uv run autoseguro
+uv run autoseguro --roteiro roteiros/1-caminho-feliz.txt
 ```
 
-Sem Docker? Dá pra rodar direto:
+Webhook HTTP, com resposta síncrona:
 
 ```bash
-cd quote-service && uv run uvicorn app.main:app --port 8000
+uv run uvicorn autoseguro.servidor:criar_app --factory --port 8080
+curl localhost:8080/mensagens -H 'content-type: application/json' \
+  -d '{"conversa_id":"c1","mensagem_id":"m1","texto":"Gol 2018, 28 anos, cep 20040-002, plano essencial"}'
 ```
 
-Endpoints:
+Testes, sem chave e sem API no ar: `uv run pytest`
 
-- `GET  /health` — health check
-- `GET  /planos` — tabela de planos **e as regras de cotação** (leia com atenção)
-- `POST /quote` — calcula a cotação
+## Como funciona
 
-Exemplo:
+O LLM conversa, extrai os dados e sinaliza a intenção do lead. O código guarda os dados, cota, escreve os preços e executa o handoff.
 
-```bash
-curl -X POST localhost:8000/quote -H 'content-type: application/json' \
-  -d '{"plano_id":"completo","idade":35,"veiculo_ano":2022,"cep":"01310-100","data_inicio":"2026-07-15"}'
-```
-
-> ⚠️ **Aviso de operação:** a `/quote` simula um sistema legado real — ela **não responde
-> de primeira toda vez** (falhas e lentidão acontecem). Seu agente precisa lidar com isso
-> de forma elegante. Tratar bem a instabilidade é parte central do desafio.
-
----
-
-## O que entregar
-
-1. **Um agente** que atende um lead de ponta a ponta: conversa → qualifica → cota → decide
-   (resolve ou encaminha pro humano, com critério claro).
-2. **Repositório público no GitHub** com o código.
-3. **README** explicando como rodar e **as decisões que você tomou** (e por quê).
-4. **Log de uma execução completa** (uma conversa do início ao fim, com a cotação saindo).
-5. **As suas conversas com as IAs**, exportadas dentro do repo — ver a seção abaixo.
-
-Você pode usar o dataset de conversas como bem entender (ex.: few-shot, avaliação,
-entender padrões de objeção, testar seu agente). Use o que fizer sentido pra sua solução.
-
----
-
-## Transparência de uso de IA (obrigatório)
-
-A gente **quer** que você use IA — e faz parte da entrega mostrar o processo, não só o
-resultado final. Esses logs **entram na avaliação** junto com o código.
-
-**Exporte todas as conversas que você teve com IAs durante o desafio** — ChatGPT,
-Claude Code, Cursor, Copilot Chat, Gemini, o que tiver usado — e **inclua no repo**,
-numa pasta `ai-logs/`.
-
-Como exportar, por ferramenta:
-
-| Ferramenta | Como |
+| Arquivo | Papel |
 |---|---|
-| **ChatGPT** | Menu da conversa → *Share* (link público) ou *Export*. Cole o link ou salve o arquivo |
-| **Claude.ai** | Menu da conversa → *Share* ou *Export* |
-| **Claude Code** | As sessões ficam em `~/.claude/projects/<slug-do-projeto>/*.jsonl` — copie os arquivos |
-| **Codex CLI** | Sessões em `~/.codex/sessions/` |
-| **Cursor / Windsurf** | Exporte ou copie o histórico do painel de chat pra um `.md` |
-| **Copilot Chat / outros** | Copie e cole num `.md` mesmo — serve |
+| [agente.py](src/autoseguro/agente.py) | Loop com o LLM, ferramentas e regras de handoff |
+| [quote_client.py](src/autoseguro/quote_client.py) | Cliente da `/quote`: validação, timeout e retry |
+| [textos.py](src/autoseguro/textos.py) | Proposta, mensagens fixas e trava de valores |
+| [privacidade.py](src/autoseguro/privacidade.py) | Mascaramento de dados pessoais |
+| [rastreio.py](src/autoseguro/rastreio.py) | Trilha de eventos em JSONL |
+| [cli.py](src/autoseguro/cli.py), [servidor.py](src/autoseguro/servidor.py) | Terminal e webhook |
 
-Não precisa ser bonito. Um `.jsonl` cru, um `.md` com copy-paste ou uma lista de links
-públicos resolve — pode mandar o histórico como ele saiu.
+## Quando a `/quote` falha
 
-> ⚠️ **Tire os seus segredos antes de commitar** (API keys, tokens, dados pessoais seus).
-> Isso vai pra um repo público.
+| Resposta da API | Ação |
+|---|---|
+| 5xx, 429, timeout, erro de rede ou 200 malformado | Repete, com backoff e jitter |
+| 422 `cotacao_recusada` | Não repete: é regra de negócio |
+| 400 ou 422 de validação | Não repete: o pedido está errado. Encaminha |
+| Tentativas ou prazo esgotados | Encaminha, avisa o lead e **não cita preço** |
 
-Se a exportação não for viável na sua ferramenta, **avise antes de entregar** — a gente
-combina uma sessão de tela compartilhada pra você mostrar o passo a passo, e está tudo certo.
+São até 4 tentativas, com timeout de 4s e prazo de 20s por cotação. Com as taxas padrão (20% de falha e 10% de lentidão), cerca de 0,8% das cotações devem esgotar as tentativas. A chamada lenta é abandonada porque repetir costuma ser mais rápido que esperar os 8s. Repetir é seguro, pois a `/quote` só calcula.
 
----
+### O preço nunca vem do LLM
 
-## Como a gente vai olhar
+- O código monta a proposta com os valores da API, incluindo franquia, carência e primeiro pagamento pro-rata.
+- Se o LLM escrever um valor que a API não devolveu, ou qualquer porcentagem, a mensagem é trocada antes de chegar ao lead e o evento `valor_bloqueado` é registrado.
+- O CEP é obrigatório, embora seja opcional na API. Sem ele, ou com um formato como `"CEP 26703-384"`, a API omite o agravo regional e devolve um preço menor, com status 200. Para um Corolla 2008 no Premium, são R$ 492,85 em vez de R$ 640,71.
+- O CEP precisa constar nas mensagens do lead, para o modelo não inventar um.
+- Corrigir um dado descarta as cotações anteriores.
 
-Sem pegadinha escondida na avaliação — o que importa:
+## Quando passa para uma pessoa
 
-- **Funciona de ponta a ponta?** O agente cota certo e não quebra no caminho feliz.
-- **O que ele faz quando a `/quote` falha?** (esse é o ponto que mais separa.)
-- **O critério de passar pro humano é explícito e defensável?**
-- **Dá pra rastrear o que aconteceu?** (cada mensagem/cotação, com id e status.)
-- **Cuidado com dados sensíveis.** O histórico tem informação pessoal — pense nisso.
-- **Qualidade:** outro engenheiro consegue pegar seu código e entender as decisões?
-- **Como você usou a IA.** Os `ai-logs/` entram na avaliação junto com o código.
+| Motivo | Critério | Quem detecta |
+|---|---|---|
+| `pediu_humano` | O lead pede uma pessoa | LLM |
+| `aceitou_proposta` | O lead aceita um plano **já cotado**. A API não emite apólice | LLM, e o código confere a cotação |
+| `pediu_desconto` | O lead pede desconto ou negociação | LLM |
+| `fora_do_escopo` | Sinistro, apólice existente, outro tipo de seguro | LLM |
+| `api_indisponivel` | Tentativas ou prazo esgotados | Código |
+| `pedido_rejeitado` | A API não aceitou o payload | Código |
+| `recusa_ambigua` | Recusa sem regra explícita na tabela, como carro de ano-modelo seguinte | Código |
+| `dados_insuficientes` | 4 turnos seguidos sem dado novo, antes da primeira cotação | Código |
+| `midia_nao_processada` | 2 mídias seguidas | Código |
+| `falha_llm` | Erro, recusa ou resposta inutilizável do modelo | Código |
 
-> 💡 Não existe "formato de saída certo" definido de propósito. Queremos ver **a sua decisão** de engenharia.
+**Recusas previstas na tabela** (mais de 75 anos, veículo com mais de 20) não vão para uma pessoa, que também não poderia aprová-las. O agente explica o motivo e aceita cotar outro perfil. Pelas faixas do gerador do dataset, isso atinge cerca de 30% dos leads. Se a conversa for encaminhada depois, o vendedor recebe as recusas anteriores, porque trocar de condutor após uma recusa pode ser legítimo ou não.
 
----
+O handoff leva motivo, resumo, dados e IDs das cotações. Depois dele, o agente se cala.
 
-## Entrega
+## Rastreabilidade
 
-Mande o link do repo público — com o código **e** a pasta `ai-logs/`.
-Qualquer dúvida, fale com quem te enviou o desafio.
-Quando começar, **avise** — a gente marca a conversa de feedback logo depois da entrega.
+Cada linha de `traces/eventos.jsonl` tem `conversa_id`, `turno` e `evento`. Cada cotação tem um `cotacao_id`, presente em todas as tentativas, com resultado, status HTTP e duração. As chamadas ao LLM guardam `request_id`, tokens e duração.
 
-Boa! 🚀
+```bash
+grep conv_c92420da36e7 exemplos/execucao-completa.trace.jsonl | grep cotacao_tentativa
+```
+
+## Dados pessoais
+
+- O agente não pede CPF, e-mail, telefone nem placa, porque a cotação não usa.
+- Se o lead enviar, esses dados são mascarados **antes** de chegar ao LLM. O CEP passa, pois define o preço, mas no log fica só o prefixo.
+- Nas mensagens de leads do dataset, nenhum CPF, e-mail, telefone ou placa no formato usado ali passou pela máscara.
+- **Limite:** nomes próprios e endereços em texto livre não são detectados.
+
+Os dados nos roteiros e exemplos são fictícios.
+
+## Uso do dataset
+
+Serviu para entender o fluxo dos atendimentos e para testar a máscara. **Não** usei as conversas como few-shot: os preços dos vendedores contradizem a API. Na `conv_00000`, o Premium sai por R$ 219,90, enquanto a API calcula R$ 640,71. Os vendedores também pedem CPF e não mencionam a carência.
+
+## Outras decisões
+
+- **Loop próprio na Messages API**, sem framework: o handoff e a trava de valores precisam interceptar cada passo, e o fluxo cabe em um arquivo.
+- **`claude-opus-5-5` com esforço baixo**, adequado a chat. Para trocar, use `AUTOSEGURO_MODELO`.
+- **Reenvio de webhook:** a mesma `mensagem_id` devolve a resposta original, sem cotar de novo.
+
+## Limites e próximos passos
+
+- As conversas ficam em memória: um processo só, perdidas ao reiniciar. O próximo passo seria um banco.
+- O webhook não tem autenticação e não envia o handoff a um CRM; ele volta na resposta HTTP.
+- A resposta é síncrona. Com a API instável, o lead pode esperar até cerca de 20s por cotação.
+- Os 6 [roteiros](roteiros/) foram executados com o modelo real e conferidos manualmente. Falta uma avaliação automática com mais conversas.
+- A trava de valores usa expressões regulares e não pega valores por extenso, como "cento e cinquenta".
+
+## Uso de IA
+
+Desenvolvido com o Claude Code. As conversas estão em [ai-logs/](ai-logs/).

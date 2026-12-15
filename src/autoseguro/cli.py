@@ -49,6 +49,8 @@ def main() -> None:
             print(f"\nAgente: {msg}")
         if r.handoff:
             print(f"\n--- Encaminhado para humano: {r.handoff.motivo} ---\n{r.handoff.resumo}")
+            if r.handoff.motivo == "falha_llm":
+                print("Causa técnica: veja o último evento \"llm\" na trilha (traces/eventos.jsonl).")
             for x in r.handoff.recusas:
                 print(f"Recusa anterior: {x['motivo']} Dados: {x['dados']}")
             return

@@ -78,6 +78,8 @@ São até 4 tentativas, com timeout de 4s e prazo de 20s por cotação. Com as t
 
 **Recusas previstas na tabela** (mais de 75 anos, veículo com mais de 20) não vão para uma pessoa, que também não poderia aprová-las. O agente explica o motivo e aceita cotar outro perfil. Pelas faixas do gerador do dataset, isso atinge cerca de 30% dos leads. Se a conversa for encaminhada depois, o vendedor recebe as recusas anteriores, porque trocar de condutor após uma recusa pode ser legítimo ou não.
 
+**Lead com menos de 15 anos:** o agente encerra a conversa sem cotar e pede que um adulto, maior de 18 anos, faça a cotação. A regra fica no código: basta o LLM registrar a idade. Os dados desse lead não são guardados, e mensagens seguintes ficam sem resposta automática. Entre 15 e 17 anos, a API recusa a cotação sem regra explícita, e o caso vai para uma pessoa como `recusa_ambigua`.
+
 O handoff leva motivo, resumo, dados e IDs das cotações. Depois dele, o agente se cala.
 
 ## Rastreabilidade

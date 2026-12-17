@@ -128,6 +128,26 @@ def test_recusa_cep_que_o_lead_nao_escreveu():
     assert llm.pedidos[-1]["messages"][-1]["content"][0]["is_error"]
 
 
+@pytest.mark.parametrize("idade", [0, 12, 14])
+def test_menor_de_15_encerra_sem_cotar_nem_guardar_dados(idade):
+    registro = ("registrar_dados", {"idade": idade, "veiculo_ano": 2022, "cep": "26703-384"})
+    ag, c, llm, rastreio = montar([registro, COTAR])
+    r = ag.responder(c, f"tenho {idade} anos, carro 2022, cep 26703-384")
+    assert r.encerrada and r.handoff is None
+    assert "maior de 18 anos" in r.mensagens[0] and len(r.mensagens) == 1
+    assert c.dados == {} and not any(e["evento"] == "cotacao" for e in rastreio.eventos)
+    chamadas = len(llm.pedidos)
+    assert ag.responder(c, "sou o pai dele").mensagens == []
+    assert len(llm.pedidos) == chamadas
+
+
+def test_15_anos_segue_para_a_api():
+    registro = ("registrar_dados", {"idade": 15, "veiculo_ano": 2022, "cep": "26703-384"})
+    ag, c, _, _ = montar([registro, COTAR], quote=(422, {"error": "cotacao_recusada", "motivo": "Idade fora das faixas aceitas."}))
+    r = ag.responder(c, "tenho 15 anos, carro 2022, cep 26703-384")
+    assert not r.encerrada and r.handoff.motivo == "recusa_ambigua"
+
+
 def test_aceite_sem_cotacao_nao_encaminha():
     ag, c, _, _ = montar([humano("aceitou_proposta", "completo")], "Antes preciso cotar.")
     assert ag.responder(c, "fechado").handoff is None
@@ -171,5 +191,5 @@ def test_webhook_nao_reprocessa_mensagem_repetida():
     http = TestClient(criar_app(ag))
     corpo = {"conversa_id": "c1", "mensagem_id": "m1", "texto": "oi"}
     respostas = [http.post("/mensagens", json=corpo).json() for _ in range(2)]
-    assert respostas == [{"mensagens": ["Olá!"], "handoff": None}] * 2
+    assert respostas == [{"mensagens": ["Olá!"], "handoff": None, "encerrada": False}] * 2
     assert len(llm.pedidos) == 1

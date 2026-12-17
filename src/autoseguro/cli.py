@@ -47,6 +47,9 @@ def main() -> None:
         r = agente.responder(conversa, texto, m.group(1) if m else "text")
         for msg in r.mensagens:
             print(f"\nAgente: {msg}")
+        if r.encerrada:
+            print("\n--- Conversa encerrada pelo agente ---")
+            return
         if r.handoff:
             print(f"\n--- Encaminhado para humano: {r.handoff.motivo} ---\n{r.handoff.resumo}")
             if r.handoff.motivo == "falha_llm":

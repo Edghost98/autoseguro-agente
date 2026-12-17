@@ -61,6 +61,7 @@ def criar_app(agente: Agente | None = None) -> FastAPI:
                 s.respondidas[e.mensagem_id] = {
                     "mensagens": r.mensagens,
                     "handoff": asdict(r.handoff) if r.handoff else None,
+                    "encerrada": r.encerrada,
                 }
             return s.respondidas[e.mensagem_id]
 

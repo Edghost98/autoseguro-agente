@@ -26,6 +26,7 @@ MODELO_PADRAO = "claude-opus-5-5"
 MAX_CHAMADAS_LLM = 6        # por turno; evita loop de ferramentas
 MAX_TURNOS_SEM_AVANCO = 4   # turnos seguidos sem dado novo, antes da primeira cotacao
 MAX_MIDIAS_SEGUIDAS = 2
+IDADE_MINIMA_PARA_ATENDER = 15  # abaixo disso o agente encerra sem cotar
 
 Tipo = Literal["text", "audio", "image", "document"]
 
@@ -34,7 +35,7 @@ PROMPT = """Você é o assistente virtual da AutoSeguro e atende leads de seguro
 Para cotar você precisa da idade do condutor, do ano do veículo, do CEP onde ele dorme e do plano. Pergunte também quando o lead quer que o seguro comece, porque isso muda o primeiro pagamento; se ele não souber, cote sem a data. CPF, e-mail, telefone, placa e documentos não são necessários: não peça. Trechos como [CPF] são dados que o sistema ocultou.
 
 Como trabalhar:
-- Assim que o lead informar algum dado, use registrar_dados, inclusive para corrigir um dado anterior. Registre só o que ele disse, sem supor nada.
+- Assim que o lead informar algum dado, use registrar_dados, inclusive para corrigir um dado anterior. Registre só o que ele disse, sem supor nada. Registre a idade mesmo que pareça baixa: o sistema decide o que fazer.
 - Com idade, ano e CEP registrados, use cotar. Se o lead não escolheu plano, recomende um pela necessidade dele ou cote mais de um para comparar.
 - O sistema envia ao lead a proposta completa, com preço, franquia e carência. Depois dela, escreva apenas uma frase curta convidando para o próximo passo, ou responda o que ficou pendente.
 - Só fale de preços que o sistema já cotou nesta conversa. Não estime valores, não prometa desconto, não use porcentagens e não repita preços de concorrentes.
@@ -120,12 +121,14 @@ class Conversa:
     sem_avanco: int = 0
     midias_seguidas: int = 0
     handoff: Handoff | None = None
+    encerrada: str | None = None  # motivo, quando o agente encerra sem passar para uma pessoa
 
 
 @dataclass(frozen=True)
 class Resposta:
     mensagens: list[str]
     handoff: Handoff | None
+    encerrada: bool = False
 
 
 class _FimDoTurno(Exception):
@@ -145,9 +148,9 @@ class Agente:
     def responder(self, c: Conversa, texto: str, tipo: Tipo = "text") -> Resposta:
         c.turno += 1
         self._log(c, "mensagem_lead", tipo=tipo, texto=texto)
-        if c.handoff:
-            self._log(c, "ignorada_com_humano")
-            return Resposta([], c.handoff)
+        if c.handoff or c.encerrada:
+            self._log(c, "ignorada_com_humano" if c.handoff else "ignorada_encerrada")
+            return Resposta([], c.handoff, bool(c.encerrada))
 
         saida: list[str] = []
         c.midias_seguidas = 0 if tipo == "text" else c.midias_seguidas + 1
@@ -158,13 +161,13 @@ class Agente:
             self._conversar(c, texto, tipo, saida)
             avancou = c.dados != antes or c.cotacoes
             c.sem_avanco = 0 if avancou else c.sem_avanco + 1
-            if not c.handoff and c.sem_avanco >= MAX_TURNOS_SEM_AVANCO:
+            if not (c.handoff or c.encerrada) and c.sem_avanco >= MAX_TURNOS_SEM_AVANCO:
                 saida.clear()
                 self._encaminhar(c, saida, "dados_insuficientes", "O agente não obteve os dados para cotar.")
 
         for m in saida:
             self._log(c, "mensagem_agente", texto=m)
-        return Resposta(saida, c.handoff)
+        return Resposta(saida, c.handoff, bool(c.encerrada))
 
     # --- loop com o LLM ----------------------------------------------------------
 
@@ -262,7 +265,7 @@ class Agente:
         """Devolve (conteudo, e_erro)."""
         match nome:
             case "registrar_dados":
-                return self._registrar(c, args)
+                return self._registrar(c, args, saida)
             case "cotar":
                 return self._cotar(c, args, saida)
             case "encaminhar_para_humano":
@@ -274,7 +277,7 @@ class Agente:
                 raise _FimDoTurno("Encaminhado.")
         return f"Ferramenta desconhecida: {nome}", True
 
-    def _registrar(self, c: Conversa, args: dict[str, Any]) -> tuple[str, bool]:
+    def _registrar(self, c: Conversa, args: dict[str, Any], saida: list[str]) -> tuple[str, bool]:
         novos = {k: v for k, v in args.items() if v is not None}
         # Valida cada campo com as regras do pedido, completando o resto com valores neutros.
         neutro = {"plano_id": "essencial", "idade": 30, "veiculo_ano": 2020, "cep": "01310-100"}
@@ -282,6 +285,12 @@ class Agente:
             pedido = PedidoCotacao(**(neutro | novos))
         except ValidationError as e:
             return "Nada foi registrado. " + _erros(e), True
+        if novos.get("idade", IDADE_MINIMA_PARA_ATENDER) < IDADE_MINIMA_PARA_ATENDER:
+            # Nao guarda os dados de um menor: so o motivo do encerramento.
+            c.encerrada = "menor_de_15"
+            saida.append(textos.ENCERRAMENTO["menor_de_15"])
+            self._log(c, "conversa_encerrada", motivo=c.encerrada)
+            raise _FimDoTurno(f"Conversa encerrada. O lead recebeu: {textos.ENCERRAMENTO['menor_de_15']}")
         if "cep" in novos:
             novos["cep"] = pedido.cep
             # O CEP define o agravo regional: precisa ter sido escrito pelo lead.

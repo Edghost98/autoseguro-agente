@@ -4,6 +4,17 @@ Agente que atende leads de seguro de veículo: conversa, qualifica, cota na API 
 
 **Comece por aqui:** [exemplos/execucao-completa.txt](exemplos/execucao-completa.txt) é uma conversa real do início ao fim. A primeira cotação dela falhou três vezes (502, timeout e 500) e saiu na quarta, como mostra a [trilha de eventos](exemplos/execucao-completa.trace.jsonl).
 
+Em [exemplos/minha-conversa.txt](exemplos/minha-conversa.txt) há 6 conversas digitadas à mão no terminal, com a API rodando no Docker. A [trilha](exemplos/minha-conversa.trace.jsonl) mostra:
+
+| Conversa | Situação | Resultado |
+|---|---|---|
+| 1 | Lead de 17 anos | Encerra sem cotar |
+| 2 | Carros de 1966 e 1998, depois um 2020 | Duas recusas pela tabela. Depois cota os 3 planos, superando um erro 500 e um timeout, com todas as cotações conferidas. No aceite, encaminha com as recusas anteriores |
+| 3 | Só a saudação | Pede os dados |
+| 4 | Condutor de 98 anos | Recusa pela tabela |
+| 5 | Veículo ano 2029 | A API recusa após um 502 e um 500, e o caso vai para uma pessoa |
+| 6 | "falar com humano" | Encaminha na hora |
+
 ## Como rodar
 
 Você precisa do [uv](https://docs.astral.sh/uv/) e de uma chave da API da Claude.
@@ -28,6 +39,13 @@ curl localhost:8080/mensagens -H 'content-type: application/json' \
 ```
 
 Testes, sem chave e sem API no ar: `uv run pytest`
+
+Para gravar uma conversa e gerar a transcrição a partir da trilha, com os dados pessoais mascarados:
+
+```bash
+AUTOSEGURO_TRACE=exemplos/minha-conversa.trace.jsonl uv run autoseguro
+uv run python scripts/trilha_para_texto.py exemplos/minha-conversa.trace.jsonl > exemplos/minha-conversa.txt
+```
 
 ## Como funciona
 

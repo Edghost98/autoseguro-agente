@@ -1,0 +1,161 @@
+======================================================================
+Conversa 1: conv_ac1bdbf32539 (início 2026-12-17 23:08 UTC)
+======================================================================
+
+Lead: boa tarde
+
+Agente: Boa tarde! 😊 Sou o assistente virtual da AutoSeguro e vou te ajudar com a cotação do seguro do seu veículo.
+
+Pra começar, qual a idade do condutor principal e o ano do veículo?
+
+Lead: 17, 2020
+
+--- Conversa encerrada pelo agente: menor_de_18 ---
+
+Agente: Para contratar um seguro é preciso ter 18 anos ou mais, então não consigo seguir com a cotação por aqui. Peça para um adulto, maior de 18 anos, fazer a cotação com a gente. Obrigado pelo contato!
+
+======================================================================
+Conversa 2: conv_aa62164900f7 (início 2026-12-17 23:32 UTC)
+======================================================================
+
+Lead: Boa tarde
+
+Agente: Boa tarde! 😊 Sou o assistente virtual da AutoSeguro e vou te ajudar com a cotação do seguro do seu veículo.
+
+Pra começar, qual é a *idade do condutor* e o *ano do veículo*?
+
+Lead: 21, 1966
+
+  [recusa pela tabela: Veiculo com mais de 20 anos nao e aceito.]
+
+Agente: Infelizmente não conseguimos oferecer o seguro neste caso. Motivo: Veiculo com mais de 20 anos nao e aceito. Obrigado pelo interesse! Se algum dado estiver errado ou se quiser cotar outro veículo, é só me dizer.
+
+Lead: cotar outro
+
+Agente: Claro! Qual é o *ano do outro veículo*? O condutor continua sendo a pessoa de 21 anos?
+
+Lead: 1998
+
+  [recusa pela tabela: Veiculo com mais de 20 anos nao e aceito.]
+
+Agente: Infelizmente não conseguimos oferecer o seguro neste caso. Motivo: Veiculo com mais de 20 anos nao e aceito. Obrigado pelo interesse! Se algum dado estiver errado ou se quiser cotar outro veículo, é só me dizer.
+
+Lead: cotar outro veiculo
+
+Agente: Claro! Só lembrando que não aceitamos veículos com mais de 20 anos, então o carro precisa ser de *2006 em diante*. Qual é o ano dele?
+
+Lead: 2020
+
+Agente: Ótimo, anotei o carro 2020! 🚗 Qual é o *CEP* do lugar onde ele fica à noite? E você tem uma data em mente pra começar o seguro?
+
+Lead: 06***-***
+
+  [cotação essencial: Cotacao, R$ 220.62, 2 tentativa(s), conferência: ok]
+
+  [cotação completo: Cotacao, R$ 386.22, 1 tentativa(s), conferência: ok]
+
+  [cotação premium: Cotacao, R$ 625.42, 2 tentativa(s), conferência: ok]
+
+Agente: *Plano Essencial: R$ 220,62 por mês*
+• Coberturas: colisão, roubo, furto
+• Franquia: R$ 4.500,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Se começar no meio do mês, o primeiro pagamento é proporcional aos dias restantes
+
+Agente: *Plano Completo: R$ 386,22 por mês*
+• Coberturas: colisão, roubo, furto, danos a terceiros, vidros
+• Franquia: R$ 3.000,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Se começar no meio do mês, o primeiro pagamento é proporcional aos dias restantes
+
+Agente: *Plano Premium: R$ 625,42 por mês*
+• Coberturas: colisão, roubo, furto, danos a terceiros, vidros, carro reserva, assistência 24h
+• Franquia: R$ 1.500,00
+• Carência: roubo e furto só passam a valer 30 dias após o início da vigência
+• Se começar no meio do mês, o primeiro pagamento é proporcional aos dias restantes
+
+Agente: Te enviei as propostas dos três planos pra você comparar. Qual deles combina mais com você? 😊
+
+Lead: plano completo
+
+--- Encaminhado para humano: aceitou_proposta ---
+Lead aceitou o Plano Completo para um veículo 2020, condutor de 21 anos. A data de início ainda não foi definida. Plano aceito: completo.
+
+Agente: Ótimo! Vou te passar para uma pessoa do nosso time, que confere os dados e cuida da contratação por aqui.
+
+======================================================================
+Conversa 3: conv_aeeb69ce95d9 (início 2026-12-17 23:35 UTC)
+======================================================================
+
+Lead: Boa tarde
+
+Agente: Boa tarde! 😊 Sou o assistente virtual da AutoSeguro e vou te ajudar com a cotação do seguro do seu veículo.
+
+Para começar, qual é a *idade do condutor* e o *ano do veículo*?
+
+======================================================================
+Conversa 4: conv_6c27f79cb97b (início 2026-12-17 23:38 UTC)
+======================================================================
+
+Lead: Boa noite dia
+
+Agente: Boa noite! 😊 Sou o assistente virtual da AutoSeguro e posso fazer a cotação do seu seguro de carro.
+
+Para começar, qual é a idade do condutor e qual é o ano do veículo?
+
+Lead: 98, 2026
+
+  [recusa pela tabela: Idade acima do limite de aceitacao (75 anos).]
+
+Agente: Infelizmente não conseguimos oferecer o seguro neste caso. Motivo: Idade acima do limite de aceitacao (75 anos). Obrigado pelo interesse! Se algum dado estiver errado ou se quiser cotar outro veículo, é só me dizer.
+
+======================================================================
+Conversa 5: conv_d1fcbc2942e2 (início 2026-12-17 23:39 UTC)
+======================================================================
+
+Lead: Boa dia
+
+Agente: Bom dia! 😊 Sou o assistente virtual da AutoSeguro e vou te ajudar a cotar o seguro do seu veículo.
+
+Para começar, qual é a idade do condutor principal e o ano do veículo?
+
+Lead: 75, 2029
+
+Agente: Anotei a idade: 75 anos. 👍
+
+Só uma confirmação sobre o ano do veículo: você escreveu *2029*, mas estamos em 2026. Qual é o ano certo do carro?
+
+E qual é o CEP do local onde o carro dorme?
+
+Lead: 2029
+
+Agente: Registrei o ano como 2029, como você confirmou. Se depois quiser mudar, é só me avisar.
+
+Qual é o CEP do local onde o carro fica à noite? E quando você quer que o seguro comece?
+
+Lead: 07***-***
+
+  [cotação essencial: CotacaoRecusada, 3 tentativa(s), conferência: None]
+
+--- Encaminhado para humano: recusa_ambigua ---
+Cotação recusada pela API: Idade do veiculo fora das faixas aceitas.
+
+Agente: O sistema não conseguiu cotar esse perfil automaticamente. Vou pedir para uma pessoa do nosso time avaliar seu caso e continuar por aqui.
+
+======================================================================
+Conversa 6: conv_273c5b2896d7 (início 2026-12-17 23:44 UTC)
+======================================================================
+
+Lead: boa tarde
+
+Agente: Boa tarde! 😊 Sou o assistente virtual da AutoSeguro e vou te ajudar a fazer a cotação do seguro do seu carro.
+
+Para começar, qual é a idade de quem vai dirigir e qual é o ano do veículo?
+
+Lead: falar com humano
+
+--- Encaminhado para humano: pediu_humano ---
+Lead pediu para falar com uma pessoa logo no início, antes de informar qualquer dado para cotação.
+
+Agente: Claro! Vou te passar para uma pessoa do nosso time, que continua o atendimento por aqui.
+

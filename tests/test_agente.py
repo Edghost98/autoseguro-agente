@@ -128,8 +128,8 @@ def test_recusa_cep_que_o_lead_nao_escreveu():
     assert llm.pedidos[-1]["messages"][-1]["content"][0]["is_error"]
 
 
-@pytest.mark.parametrize("idade", [0, 12, 14])
-def test_menor_de_15_encerra_sem_cotar_nem_guardar_dados(idade):
+@pytest.mark.parametrize("idade", [0, 14, 15, 17])
+def test_menor_de_18_encerra_sem_cotar_nem_guardar_dados(idade):
     registro = ("registrar_dados", {"idade": idade, "veiculo_ano": 2022, "cep": "26703-384"})
     ag, c, llm, rastreio = montar([registro, COTAR])
     r = ag.responder(c, f"tenho {idade} anos, carro 2022, cep 26703-384")
@@ -141,11 +141,12 @@ def test_menor_de_15_encerra_sem_cotar_nem_guardar_dados(idade):
     assert len(llm.pedidos) == chamadas
 
 
-def test_15_anos_segue_para_a_api():
-    registro = ("registrar_dados", {"idade": 15, "veiculo_ano": 2022, "cep": "26703-384"})
-    ag, c, _, _ = montar([registro, COTAR], quote=(422, {"error": "cotacao_recusada", "motivo": "Idade fora das faixas aceitas."}))
-    r = ag.responder(c, "tenho 15 anos, carro 2022, cep 26703-384")
-    assert not r.encerrada and r.handoff.motivo == "recusa_ambigua"
+def test_18_anos_segue_e_cota():
+    registro = ("registrar_dados", {"idade": 18, "veiculo_ano": 2022, "cep": "26703-384"})
+    ag, c, _, _ = montar([registro, COTAR], "Quer seguir?")
+    r = ag.responder(c, "tenho 18 anos, carro 2022, cep 26703-384")
+    assert not r.encerrada and r.handoff is None and c.dados["idade"] == 18
+    assert "por mês" in r.mensagens[0]
 
 
 def test_aceite_sem_cotacao_nao_encaminha():

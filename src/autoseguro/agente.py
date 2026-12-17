@@ -26,7 +26,7 @@ MODELO_PADRAO = "claude-opus-5-5"
 MAX_CHAMADAS_LLM = 6        # por turno; evita loop de ferramentas
 MAX_TURNOS_SEM_AVANCO = 4   # turnos seguidos sem dado novo, antes da primeira cotacao
 MAX_MIDIAS_SEGUIDAS = 2
-IDADE_MINIMA_PARA_ATENDER = 15  # abaixo disso o agente encerra sem cotar
+IDADE_MINIMA_PARA_ATENDER = 18  # abaixo disso o agente encerra sem cotar
 
 Tipo = Literal["text", "audio", "image", "document"]
 
@@ -287,10 +287,10 @@ class Agente:
             return "Nada foi registrado. " + _erros(e), True
         if novos.get("idade", IDADE_MINIMA_PARA_ATENDER) < IDADE_MINIMA_PARA_ATENDER:
             # Nao guarda os dados de um menor: so o motivo do encerramento.
-            c.encerrada = "menor_de_15"
-            saida.append(textos.ENCERRAMENTO["menor_de_15"])
+            c.encerrada = "menor_de_18"
+            saida.append(textos.ENCERRAMENTO["menor_de_18"])
             self._log(c, "conversa_encerrada", motivo=c.encerrada)
-            raise _FimDoTurno(f"Conversa encerrada. O lead recebeu: {textos.ENCERRAMENTO['menor_de_15']}")
+            raise _FimDoTurno(f"Conversa encerrada. O lead recebeu: {textos.ENCERRAMENTO['menor_de_18']}")
         if "cep" in novos:
             novos["cep"] = pedido.cep
             # O CEP define o agravo regional: precisa ter sido escrito pelo lead.

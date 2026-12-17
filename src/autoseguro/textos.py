@@ -27,7 +27,7 @@ HANDOFF = {
 
 
 ENCERRAMENTO = {
-    "menor_de_15": "Para contratar um seguro é preciso ter mais de 18 anos, então não consigo seguir com a cotação por aqui. Peça para um adulto, maior de 18 anos, fazer a cotação com a gente. Obrigado pelo contato!",
+    "menor_de_18": "Para contratar um seguro é preciso ter 18 anos ou mais, então não consigo seguir com a cotação por aqui. Peça para um adulto, maior de 18 anos, fazer a cotação com a gente. Obrigado pelo contato!",
 }
 
 

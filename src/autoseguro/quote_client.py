@@ -41,6 +41,8 @@ class PedidoCotacao(BaseModel):
         digitos = re.sub(r"[\s.-]", "", re.sub(r"^\s*cep\b:?", "", valor, flags=re.I))
         if not re.fullmatch(r"[0-9]{8}", digitos):
             raise ValueError("CEP deve ter 8 digitos")
+        if digitos.startswith("00"):
+            raise ValueError("CEP inexistente: os CEPs do Brasil comecam em 01000-000")
         return f"{digitos[:5]}-{digitos[5:]}"
 
     @field_validator("data_inicio")
@@ -74,9 +76,10 @@ class Cotacao(BaseModel):
 
 
 class Plano(BaseModel):
-    # `base_mensal` fica de fora de proposito: nao e o preco do lead e nao deve chegar ao LLM.
     id: str
     nome: str
+    # So para conferir a cotacao da API. Nao entra no prompt: nao e o preco do lead.
+    base_mensal: Decimal
     franquia: Decimal
     coberturas: list[str]
 

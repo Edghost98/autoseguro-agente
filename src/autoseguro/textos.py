@@ -22,6 +22,7 @@ HANDOFF = {
     "recusa_ambigua": "O sistema não conseguiu cotar esse perfil automaticamente. Vou pedir para uma pessoa do nosso time avaliar seu caso e continuar por aqui.",
     "dados_insuficientes": "Para não te prender aqui, vou te passar para uma pessoa do nosso time, que te ajuda a concluir a cotação.",
     "midia_nao_processada": "Eu não consigo abrir áudios, imagens ou documentos. Vou te passar para uma pessoa do nosso time, que continua por aqui.",
+    "cotacao_divergente": "Encontrei uma inconsistência no cálculo da sua cotação e prefiro não te passar um valor sem confirmação. Já encaminhei para uma pessoa do nosso time, que continua por aqui.",
     "falha_llm": "Tive um problema técnico aqui. Vou te passar para uma pessoa do nosso time, que continua o atendimento.",
 }
 
@@ -43,7 +44,11 @@ def proposta(c: Cotacao, inicio: dt.date | None) -> str:
     ]
     if c.carencia.coberturas:
         nomes = " e ".join(COBERTURAS.get(x, x) for x in c.carencia.coberturas)
-        linhas.append(f"• Carência: {nomes} só passam a valer {c.carencia.dias} dias após o início da vigência")
+        if inicio:
+            vale = inicio + dt.timedelta(days=c.carencia.dias)
+            linhas.append(f"• Carência: {nomes} passam a valer em {vale:%d/%m/%Y}, {c.carencia.dias} dias após o início")
+        else:
+            linhas.append(f"• Carência: {nomes} só passam a valer {c.carencia.dias} dias após o início da vigência")
     if inicio:
         linhas.append(f"• Início: {inicio:%d/%m/%Y}")
     if p := c.primeiro_pagamento_pro_rata:

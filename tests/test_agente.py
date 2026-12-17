@@ -1,4 +1,5 @@
-"""Regras do agente com LLM roteirizado e API de cotacao simulada."""
+"""Regras do agente com LLM roteirizado. A API simulada usa a logica real de cotacao."""
+import datetime as dt
 import json
 from decimal import Decimal
 from types import SimpleNamespace as NS
@@ -7,6 +8,7 @@ import anthropic
 import httpx
 import httpx2
 import pytest
+from app import quote_logic
 from fastapi.testclient import TestClient
 
 from autoseguro.agente import Agente, Conversa
@@ -15,15 +17,9 @@ from autoseguro.rastreio import Rastreio
 from autoseguro.servidor import criar_app
 from autoseguro.textos import valores_nao_autorizados
 
-CATALOGO = {
-    "planos": [{"id": "completo", "nome": "Completo", "base_mensal": 209.9, "franquia": 3000, "coberturas": ["roubo"]}],
-    "regras": {"faixa_etaria": [{"idade_min": 76, "recusar": True, "motivo": "Idade acima do limite."}]},
-}
-COTACAO = {
-    "plano_id": "completo", "plano_nome": "Completo", "premio_mensal": 272.87, "franquia": 3000,
-    "coberturas": ["colisao", "roubo"], "carencia": {"coberturas": ["roubo"], "dias": 30}, "moeda": "BRL",
-}
-DADOS = ("registrar_dados", {"idade": 35, "veiculo_ano": 2022, "cep": "26703-384"})
+HOJE = dt.date.today()
+ANO = HOJE.year - 2  # faixa de 0 a 5 anos: multiplicador 1,0
+DADOS = ("registrar_dados", {"idade": 35, "veiculo_ano": ANO, "cep": "26703-384"})
 COTAR = ("cotar", {"plano_id": "completo", "data_inicio": None})
 MSG_DADOS = "tenho 35 anos, carro 2022, cep 26703-384, cpf 389.083.863-43"
 
@@ -52,10 +48,17 @@ class LLM:
         return NS(content=blocos, stop_reason=stop, model="fake", _request_id="req", usage=uso)
 
 
-def montar(*passos, quote=(200, COTACAO)):
+def montar(*passos, quote=None):
+    """`quote` fixa a resposta da /quote; sem ele, responde a logica real da API."""
     def api(req):
-        status, corpo = (200, CATALOGO) if req.url.path == "/planos" else quote
-        return httpx.Response(status, json=corpo)
+        if req.url.path == "/planos":
+            return httpx.Response(200, json=quote_logic.load_plans())
+        if quote:
+            return httpx.Response(quote[0], json=quote[1])
+        try:
+            return httpx.Response(200, json=quote_logic.cotar(json.loads(req.content)))
+        except quote_logic.CotacaoRecusada as e:
+            return httpx.Response(422, json={"error": "cotacao_recusada", "motivo": e.motivo})
 
     llm, rastreio = LLM(*passos), Rastreio()
     quotes = QuoteClient(transport=httpx.MockTransport(api), dormir=lambda _: None)
@@ -95,14 +98,38 @@ def test_falha_da_cotacao_encaminha_sem_preco(quote, motivo):
     assert "R$" not in "".join(r.mensagens)
 
 
-def test_recusa_prevista_encerra_sem_humano_e_permite_corrigir():
-    ag, c, _, _ = montar([DADOS, COTAR], "Claro!", [humano("pediu_humano")],
-                         quote=(422, {"error": "cotacao_recusada", "motivo": "Idade acima do limite."}))
-    r = ag.responder(c, MSG_DADOS)
-    assert r.handoff is None and "Idade acima do limite." in r.mensagens[0]
+@pytest.mark.parametrize("idade, ano, motivo", [
+    (35, HOJE.year - 21, "Veiculo com mais de 20 anos nao e aceito."),
+    (80, ANO, "Idade acima do limite de aceitacao (75 anos)."),
+])
+def test_recusa_da_tabela_sai_sem_chamar_a_api_e_permite_corrigir(idade, ano, motivo):
+    registro = ("registrar_dados", {"idade": idade, "veiculo_ano": ano, "cep": None})
+    # A API fora do ar nao muda nada: a recusa sai da tabela.
+    ag, c, _, rastreio = montar([registro], "Claro!", [humano("pediu_humano")], quote=(503, {}))
+    r = ag.responder(c, f"tenho {idade} anos, carro {ano}")
+    assert r.handoff is None and motivo in r.mensagens[0]
+    assert not any(e["evento"].startswith("cotacao") for e in rastreio.eventos)
     assert ag.responder(c, "tenho outro carro").mensagens == ["Claro!"]
     (recusa,) = ag.responder(c, "quero uma pessoa").handoff.recusas
-    assert recusa["motivo"] == "Idade acima do limite." and recusa["dados"]["idade"] == 35
+    assert recusa["motivo"] == motivo and recusa["cotacao_id"] is None
+
+
+def test_preco_divergente_da_tabela_nao_chega_ao_lead():
+    certo = quote_logic.cotar({"plano_id": "completo", "idade": 35, "veiculo_ano": ANO, "cep": "26703-384"})
+    ag, c, _, rastreio = montar([DADOS, COTAR], quote=(200, certo | {"premio_mensal": 199.9}))
+    r = ag.responder(c, MSG_DADOS)
+    assert r.handoff.motivo == "cotacao_divergente" and "199" not in "".join(r.mensagens)
+    (cotacao,) = [e for e in rastreio.eventos if e["evento"] == "cotacao"]
+    assert "mensalidade" in cotacao["conferencia"][0]
+
+
+def test_cotacao_conferida_mostra_data_da_carencia():
+    inicio = HOJE + dt.timedelta(days=10)
+    cotar = ("cotar", {"plano_id": "completo", "data_inicio": inicio.isoformat()})
+    ag, c, _, rastreio = montar([DADOS, cotar], "ok")
+    proposta = ag.responder(c, MSG_DADOS).mensagens[0]
+    assert f"passam a valer em {inicio + dt.timedelta(days=30):%d/%m/%Y}" in proposta
+    assert next(e for e in rastreio.eventos if e["evento"] == "cotacao")["conferencia"] == "ok"
 
 
 def test_bloqueia_preco_inventado_e_avisa_o_modelo():
@@ -142,7 +169,7 @@ def test_menor_de_18_encerra_sem_cotar_nem_guardar_dados(idade):
 
 
 def test_18_anos_segue_e_cota():
-    registro = ("registrar_dados", {"idade": 18, "veiculo_ano": 2022, "cep": "26703-384"})
+    registro = ("registrar_dados", {"idade": 18, "veiculo_ano": ANO, "cep": "26703-384"})
     ag, c, _, _ = montar([registro, COTAR], "Quer seguir?")
     r = ag.responder(c, "tenho 18 anos, carro 2022, cep 26703-384")
     assert not r.encerrada and r.handoff is None and c.dados["idade"] == 18

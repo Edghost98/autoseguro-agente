@@ -99,7 +99,7 @@ def test_normaliza_cep(cep):
 
 
 @pytest.mark.parametrize("campo, valor", [
-    ("cep", ""), ("cep", None), ("cep", "2670-384"), ("cep", "nao sei"),
+    ("cep", ""), ("cep", None), ("cep", "2670-384"), ("cep", "00310-100"), ("cep", "nao sei"),
     ("plano_id", "ouro"), ("idade", -1),
     ("data_inicio", dt.date.today() - dt.timedelta(days=1)),
 ])

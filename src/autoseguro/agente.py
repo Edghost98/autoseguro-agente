@@ -15,7 +15,7 @@ from typing import Any, Literal
 import anthropic
 from pydantic import ValidationError
 
-from . import textos
+from . import regras, textos
 from .privacidade import mascarar_para_llm, mascarar_para_log
 from .quote_client import (
     Catalogo, Cotacao, CotacaoRecusada, PedidoCotacao, PedidoRejeitado, QuoteClient,
@@ -301,6 +301,10 @@ class Agente:
             c.dados |= novos
             c.cotacoes.clear()
             self._log(c, "dados_registrados", dados=c.dados)
+        # Recusa da tabela sai ja no registro, sem esperar os outros dados nem a API.
+        if self._catalogo and (motivo := regras.recusa_prevista(
+                self._catalogo, c.dados.get("idade"), c.dados.get("veiculo_ano"), dt.date.today())):
+            self._recusar(c, saida, motivo, cotacao_id=None)
         faltam = self._faltam(c)
         return (f"Registrado. Ainda faltam: {', '.join(faltam)}." if faltam else "Registrado. Já é possível cotar."), False
 
@@ -315,16 +319,29 @@ class Agente:
             pedido = PedidoCotacao(**c.dados, plano_id=args["plano_id"], data_inicio=args["data_inicio"])
         except ValidationError as e:
             return "Não cotado. " + _erros(e), True
+        hoje = dt.date.today()
+        if self._catalogo and (motivo := regras.recusa_prevista(self._catalogo, pedido.idade, pedido.veiculo_ano, hoje)):
+            self._recusar(c, saida, motivo, cotacao_id=None)
 
         r = self._quotes.cotar(pedido, lambda t: self._log(c, "cotacao_tentativa", **asdict(t)))
         d = r.desfecho
+        # Confere a cotacao com a tabela. Sem tabela (a /planos falhou), vale a API.
+        divergentes = None
+        if isinstance(d, Cotacao) and self._catalogo:
+            divergentes = regras.divergencias(self._catalogo, pedido, d, hoje)
         self._log(
             c, "cotacao", cotacao_id=r.cotacao_id, resultado=type(d).__name__, tentativas=r.tentativas,
             pedido=pedido.model_dump(mode="json"),
             premio_mensal=str(d.premio_mensal) if isinstance(d, Cotacao) else None,
             motivo=d.motivo if isinstance(d, CotacaoRecusada) else None,
+            conferencia=None if not isinstance(d, Cotacao) else (
+                "sem_tabela" if divergentes is None else divergentes or "ok"),
         )
 
+        if isinstance(d, Cotacao) and divergentes:
+            self._encaminhar(c, saida, "cotacao_divergente",
+                             "A cotação da API não bate com a tabela de planos: " + "; ".join(divergentes))
+            raise _FimDoTurno("Encaminhado.")
         if isinstance(d, Cotacao):
             c.cotacoes[d.plano_id] = (r.cotacao_id, d)
             texto = textos.proposta(d, pedido.data_inicio)
@@ -332,12 +349,10 @@ class Agente:
             return f"Proposta enviada ao lead:\n{texto}", False
 
         if isinstance(d, CotacaoRecusada):
-            c.recusas.append({"cotacao_id": r.cotacao_id, "motivo": d.motivo, "dados": dict(c.dados)})
             # Recusa prevista na tabela encerra aqui; qualquer outra vai para uma pessoa.
             if self._catalogo and d.motivo in self._catalogo.motivos_de_recusa:
-                texto = textos.recusa(d.motivo)
-                saida.append(texto)
-                raise _FimDoTurno(f"Cotação recusada. O lead já recebeu: {texto}")
+                self._recusar(c, saida, d.motivo, cotacao_id=r.cotacao_id)
+            c.recusas.append({"cotacao_id": r.cotacao_id, "motivo": d.motivo, "dados": dict(c.dados)})
             self._encaminhar(c, saida, "recusa_ambigua", f"Cotação recusada pela API: {d.motivo}")
         elif isinstance(d, PedidoRejeitado):
             self._encaminhar(c, saida, "pedido_rejeitado", f"A API rejeitou o pedido (HTTP {d.status}).")
@@ -345,6 +360,13 @@ class Agente:
             self._encaminhar(c, saida, "api_indisponivel",
                              f"API de cotação fora após {r.tentativas} tentativas. Plano pedido: {pedido.plano_id}.")
         raise _FimDoTurno("Encaminhado.")
+
+    def _recusar(self, c: Conversa, saida: list[str], motivo: str, cotacao_id: str | None) -> None:
+        c.recusas.append({"cotacao_id": cotacao_id, "motivo": motivo, "dados": dict(c.dados)})
+        texto = textos.recusa(motivo)
+        saida.append(texto)
+        self._log(c, "recusa", motivo=motivo, origem="api" if cotacao_id else "tabela")
+        raise _FimDoTurno(f"Cotação recusada. O lead já recebeu: {texto}")
 
     # --- handoff e rastreio ------------------------------------------------------
 

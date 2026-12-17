@@ -37,6 +37,7 @@ O LLM conversa, extrai os dados e sinaliza a intenção do lead. O código guard
 |---|---|
 | [agente.py](src/autoseguro/agente.py) | Loop com o LLM, ferramentas e regras de handoff |
 | [quote_client.py](src/autoseguro/quote_client.py) | Cliente da `/quote`: validação, timeout e retry |
+| [regras.py](src/autoseguro/regras.py) | Regras da `/planos`: recusa antecipada e conferência das cotações |
 | [textos.py](src/autoseguro/textos.py) | Proposta, mensagens fixas e trava de valores |
 | [privacidade.py](src/autoseguro/privacidade.py) | Mascaramento de dados pessoais |
 | [rastreio.py](src/autoseguro/rastreio.py) | Trilha de eventos em JSONL |
@@ -61,6 +62,17 @@ São até 4 tentativas, com timeout de 4s e prazo de 20s por cotação. Com as t
 - O CEP precisa constar nas mensagens do lead, para o modelo não inventar um.
 - Corrigir um dado descarta as cotações anteriores.
 
+### Conferência pela tabela `/planos`
+
+O agente lê as regras da `/planos` e refaz a conta da API: faixa etária, idade do veículo, agravo por prefixo de CEP, carência e pro-rata. A tabela é lida ao vivo, sem valores fixos no código. Essa conta **não gera preço para o lead**; ela serve para:
+
+- **Recusar antes da API:** condutor acima de 75 anos ou veículo com mais de 20 anos é recusado assim que o dado é registrado, mesmo com a API fora do ar.
+- **Conferir cada cotação:** mensalidade, franquia, coberturas, carência e primeiro pagamento precisam bater com a tabela. Se algo divergir, o preço não é mostrado e a conversa vai para uma pessoa (`cotacao_divergente`).
+- **Informar a data da carência:** com data de início, a proposta diz quando roubo e furto passam a valer. A data é calculada pelo código, não pelo LLM.
+- **Validar o CEP:** além dos 8 dígitos, recusa prefixo `00`, que não existe no Brasil.
+
+Um teste compara essa conta com a lógica real da API em 1.000 perfis aleatórios.
+
 ## Quando passa para uma pessoa
 
 | Motivo | Critério | Quem detecta |
@@ -71,12 +83,13 @@ São até 4 tentativas, com timeout de 4s e prazo de 20s por cotação. Com as t
 | `fora_do_escopo` | Sinistro, apólice existente, outro tipo de seguro | LLM |
 | `api_indisponivel` | Tentativas ou prazo esgotados | Código |
 | `pedido_rejeitado` | A API não aceitou o payload | Código |
+| `cotacao_divergente` | A cotação da API não bate com a tabela `/planos` | Código |
 | `recusa_ambigua` | Recusa sem regra explícita na tabela, como carro de ano-modelo seguinte | Código |
 | `dados_insuficientes` | 4 turnos seguidos sem dado novo, antes da primeira cotação | Código |
 | `midia_nao_processada` | 2 mídias seguidas | Código |
 | `falha_llm` | Erro, recusa ou resposta inutilizável do modelo | Código |
 
-**Recusas previstas na tabela** (mais de 75 anos, veículo com mais de 20) não vão para uma pessoa, que também não poderia aprová-las. O agente explica o motivo e aceita cotar outro perfil. Pelas faixas do gerador do dataset, isso atinge cerca de 30% dos leads. Se a conversa for encaminhada depois, o vendedor recebe as recusas anteriores, porque trocar de condutor após uma recusa pode ser legítimo ou não.
+**Recusas previstas na tabela** (mais de 75 anos, veículo com mais de 20) não vão para uma pessoa, que também não poderia aprová-las. O agente as detecta pela tabela, sem chamar a API, explica o motivo e aceita cotar outro perfil. Pelas faixas do gerador do dataset, isso atinge cerca de 30% dos leads. Se a conversa for encaminhada depois, o vendedor recebe as recusas anteriores, porque trocar de condutor após uma recusa pode ser legítimo ou não.
 
 **Lead com menos de 18 anos:** o agente encerra a conversa sem cotar e pede que um adulto faça a cotação. A regra fica no código: basta o LLM registrar a idade. Os dados desse lead não são guardados, e mensagens seguintes ficam sem resposta automática.
 
@@ -115,6 +128,8 @@ Serviu para entender o fluxo dos atendimentos e para testar a máscara. **Não**
 - O webhook não tem autenticação e não envia o handoff a um CRM; ele volta na resposta HTTP.
 - A resposta é síncrona. Com a API instável, o lead pode esperar até cerca de 20s por cotação.
 - Os 6 [roteiros](roteiros/) foram executados com o modelo real e conferidos manualmente. Falta uma avaliação automática com mais conversas.
+- A idade do veículo é a diferença entre anos-calendário, como na API. Por isso, um carro 2006 é aceito até 31/12/2026 e recusado a partir de 01/01/2027.
+- A tabela `/planos` é carregada uma vez por processo. Se ela mudar, o agente precisa ser reiniciado, ou passará a encaminhar as cotações como divergentes.
 - A trava de valores usa expressões regulares e não pega valores por extenso, como "cento e cinquenta".
 
 ## Uso de IA
